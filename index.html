@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CivicVote - Realtime Political Opinion Poll</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'premium': '0 10px 30px -10px rgba(0, 0, 0, 0.08)',
+                        'glow-primary': '0 0 20px rgba(99, 102, 241, 0.15)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .progress-bar-transition {
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 20px;
+        }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #475569;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col transition-colors duration-300 dark:bg-slate-950 dark:text-slate-100">
+
+    <!-- Navigation Bar -->
+    <nav class="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-slate-200 dark:bg-slate-900/80 dark:border-slate-800 transition-colors">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="bg-gradient-to-tr from-indigo-600 to-violet-500 text-white p-2.5 rounded-xl shadow-glow-primary">
+                        <i class="fa-solid fa-square-poll-vertical text-xl"></i>
+                    </div>
+                    <div>
+                        <span class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-600 to-violet-500 bg-clip-text text-transparent dark:from-indigo-400 dark:to-violet-400">CivicVote</span>
+                        <span class="text-xs block text-slate-500 dark:text-slate-400 -mt-1">Neutral Opinion Analytics</span>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-4">
+                    <!-- Light / Dark Mode Toggle -->
+                    <button id="themeToggleBtn" class="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 dark:border-slate-800 dark:hover:bg-slate-800 dark:text-slate-300 transition-all" aria-label="Toggle Theme">
+                        <i id="themeToggleIcon" class="fa-solid fa-moon"></i>
+                    </button>
+                    <!-- Global Reset Poll -->
+                    <button onclick="resetPollWithConfirmation()" class="hidden md:flex items-center gap-2 px-4 py-2 text-sm font-semibold border border-red-200 hover:bg-red-50 text-red-600 rounded-xl transition-all dark:border-red-900/30 dark:hover:bg-red-950/20 dark:text-red-400">
+                        <i class="fa-solid fa-arrows-rotate"></i> Reset Poll
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero / Header Section -->
+    <header class="relative overflow-hidden py-12 md:py-16 bg-white border-b border-slate-100 dark:bg-slate-900 dark:border-slate-800/60 transition-colors">
+        <div class="absolute inset-0 bg-grid-slate-100 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.6))] dark:bg-grid-slate-700/10 pointer-events-none"></div>
+        <div class="max-w-4xl mx-auto px-4 text-center relative z-10">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-900/30 mb-4">
+                <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400 animate-pulse"></span>
+                LIVE &amp; ANONYMOUS PUBLIC POLL
+            </span>
+            <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight mb-4">
+                Which political ideology or party alignment do you support?
+            </h1>
+            <p class="text-base sm:text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
+                Cast your vote securely, watch real-time trends update instantly, and test scenarios with our interactive simulator module below.
+            </p>
+        </div>
+    </header>
+
+    <!-- Main Application Core -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        <!-- Dashboard Grid Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- LEFT COLUMN: Casting Votes & Presets (Takes 7 cols) -->
+            <section class="lg:col-span-7 space-y-8">
+                
+                <!-- Presets and Customization Options -->
+                <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-premium transition-all">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+                        <div>
+                            <h2 class="font-bold text-lg flex items-center gap-2">
+                                <i class="fa-solid fa-sliders text-indigo-500"></i> Poll Configuration
+                            </h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Choose a default template slate or define your own</p>
+                        </div>
+                        <!-- Preset Tabs -->
+                        <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl w-fit self-start sm:self-auto">
+                            <button onclick="switchPreset('spectrum')" id="btn-preset-spectrum" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all shadow-sm bg-white text-indigo-600 dark:bg-slate-700 dark:text-white">
+                                Ideological
+                            </button>
+                            <button onclick="switchPreset('colors')" id="btn-preset-colors" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900">
+                                Color Slates
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Custom Party Quick Creator -->
+                    <div class="border-t border-slate-100 dark:border-slate-800/80 pt-4 mt-2">
+                        <button onclick="toggleCustomPartyForm()" class="flex items-center justify-between w-full text-left text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:opacity-85 transition-opacity">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-plus-circle text-base"></i> Want to add custom political groups?
+                            </span>
+                            <i id="partyFormChevron" class="fa-solid fa-chevron-down text-xs transition-transform duration-300"></i>
+                        </button>
+                        
+                        <!-- Collapsible Form -->
+                        <div id="customPartyForm" class="hidden mt-4 space-y-4 bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 transition-all">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Party / Slate Name</label>
+                                    <input type="text" id="newPartyName" placeholder="e.g. Liberty Union" class="w-full text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all text-slate-900 dark:text-slate-100">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Emoji Representation</label>
+                                    <input type="text" id="newPartyEmoji" placeholder="e.g. 🦅, 🦁, 🛡️" class="w-full text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all text-slate-900 dark:text-slate-100">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Color Scheme</label>
+                                    <div class="flex items-center gap-2">
+                                        <input type="color" id="newPartyColor" value="#8b5cf6" class="w-10 h-9 p-0.5 border border-slate-200 dark:border-slate-800 rounded-lg cursor-pointer bg-white dark:bg-slate-900">
+                                        <button onclick="createNewParty()" class="flex-1 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-3 rounded-lg shadow-sm transition-all flex items-center justify-center gap-1">
+                                            <i class="fa-solid fa-square-plus"></i> Add
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- The Ballot Box -->
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="font-extrabold text-xl tracking-tight flex items-center gap-2">
+                            <i class="fa-solid fa-box-archive text-indigo-500"></i> The Active Ballot
+                        </h2>
+                        <span id="ballotInfoText" class="text-xs bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 py-1 px-3 rounded-full font-medium">
+                            Select one option below
+                        </span>
+                    </div>
+
+                    <!-- Voting Cards Grid Container -->
+                    <div id="votingGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Dynamic Cards will be rendered here by JS -->
+                    </div>
+                </div>
+
+                <!-- Fast Simulator Hub -->
+                <div class="bg-gradient-to-br from-indigo-900 to-slate-900 text-white p-6 rounded-2xl border border-indigo-950 shadow-premium relative overflow-hidden">
+                    <div class="absolute -right-16 -bottom-16 w-44 h-44 bg-indigo-500/10 rounded-full blur-2xl"></div>
+                    <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                        <div>
+                            <h3 class="font-bold text-lg flex items-center gap-2">
+                                <i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i> Mass Vote Simulator
+                            </h3>
+                            <p class="text-xs text-indigo-200 mt-1 max-w-sm">
+                                Test system capabilities! Instantly generate simulated opinion polls to verify graphical rendering and margin math calculations.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap gap-2 shrink-0">
+                            <button onclick="simulateVotes(50)" class="bg-white/10 hover:bg-white/20 text-white text-xs font-bold py-2.5 px-4 rounded-xl border border-white/10 active:scale-95 transition-all flex items-center gap-1.5">
+                                <i class="fa-solid fa-bolt"></i> +50 Random
+                            </button>
+                            <button onclick="simulateVotes(250)" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold py-2.5 px-4 rounded-xl active:scale-95 shadow-glow-primary transition-all flex items-center gap-1.5">
+                                <i class="fa-solid fa-fire"></i> +250 Random
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- RIGHT COLUMN: Live Visualizations & Analytics (Takes 5 cols) -->
+            <section class="lg:col-span-5 space-y-8">
+                
+                <!-- Live Results Graphic Card -->
+                <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-premium transition-all space-y-6">
+                    <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-4">
+                        <div>
+                            <h2 class="font-extrabold text-lg flex items-center gap-2">
+                                <i class="fa-solid fa-chart-pie text-violet-500 animate-spin-slow"></i> Live Visualizer
+                            </h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Real-time percentage overview</p>
+                        </div>
+                        <span class="text-xs font-bold bg-green-500/10 text-green-600 dark:text-green-400 px-2.5 py-1 rounded-full flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-green-500 animate-ping"></span> Live Feedback
+                        </span>
+                    </div>
+
+                    <!-- Chart Frame -->
+                    <div class="relative flex justify-center items-center py-2">
+                        <div class="w-full max-w-[260px] aspect-square">
+                            <canvas id="resultsPieChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Core Metrics Overview -->
+                    <div class="grid grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                        <div class="bg-slate-50 dark:bg-slate-950 p-3.5 rounded-xl border border-slate-100 dark:border-slate-800">
+                            <span class="text-xs block text-slate-500 dark:text-slate-400 font-medium">Total Registered Votes</span>
+                            <span id="totalVotesBadge" class="text-2xl font-black tracking-tight text-slate-800 dark:text-white">0</span>
+                        </div>
+                        <div class="bg-slate-50 dark:bg-slate-950 p-3.5 rounded-xl border border-slate-100 dark:border-slate-800">
+                            <span class="text-xs block text-slate-500 dark:text-slate-400 font-medium font-semibold text-indigo-600 dark:text-indigo-400">Current Leader</span>
+                            <span id="leadingPartyBadge" class="text-base font-bold truncate block text-slate-800 dark:text-white mt-1">None</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detailed Leaderboard Status Bars -->
+                <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-premium transition-all">
+                    <div class="mb-4">
+                        <h2 class="font-extrabold text-lg flex items-center gap-2">
+                            <i class="fa-solid fa-list-ol text-indigo-500"></i> Percentage Leaderboard
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Ranked lists of participating options</p>
+                    </div>
+
+                    <!-- List container -->
+                    <div id="statsProgressBars" class="space-y-4 max-h-[350px] overflow-y-auto custom-scrollbar pr-1">
+                        <!-- Progress bars will dynamically populate here -->
+                    </div>
+                </div>
+
+                <!-- Extra Live Demographics Info Board (Interactive UI feature) -->
+                <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-premium transition-all space-y-4">
+                    <h3 class="font-bold text-base flex items-center gap-2">
+                        <i class="fa-solid fa-circle-info text-blue-500"></i> Poll Metadata &amp; Integration
+                    </h3>
+                    <ul class="space-y-3 text-xs text-slate-600 dark:text-slate-400">
+                        <li class="flex items-center justify-between">
+                            <span>Voter Validation Strategy:</span>
+                            <span class="font-semibold text-slate-800 dark:text-slate-200">Session Guard &amp; Remote Sync</span>
+                        </li>
+                        <li class="flex items-center justify-between">
+                            <span>Database Status:</span>
+                            <span id="dbStatusBadge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                                Checking Server Connection...
+                            </span>
+                        </li>
+                        <li class="flex items-center justify-between">
+                            <span>Status:</span>
+                            <span class="font-semibold text-green-600 dark:text-green-400 flex items-center gap-1">
+                                <i class="fa-solid fa-circle-check"></i> Accepting Real Votes
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- Custom Popups / Modals (Alternative to Alert Box) -->
+    <div id="toastNotification" class="fixed bottom-6 right-6 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none max-w-sm w-full">
+        <div class="bg-slate-900 text-white dark:bg-white dark:text-slate-950 p-4 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-800 dark:border-slate-100">
+            <div id="toastIconContainer" class="p-2 bg-indigo-600 text-white rounded-lg">
+                <i class="fa-solid fa-info"></i>
+            </div>
+            <div class="flex-1">
+                <span id="toastTitle" class="block font-bold text-sm">Action Complete</span>
+                <span id="toastMessage" class="block text-xs text-slate-300 dark:text-slate-600">This is a dynamic notification system message.</span>
+            </div>
+            <button onclick="hideToast()" class="text-slate-400 hover:text-white dark:text-slate-500 dark:hover:text-slate-950 text-sm">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal Reset -->
+    <div id="confirmResetModal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl animate-in fade-in duration-200">
+            <div class="flex items-center gap-3.5 text-red-600 dark:text-red-400 mb-4">
+                <div class="bg-red-50 dark:bg-red-950/50 p-3 rounded-full">
+                    <i class="fa-solid fa-triangle-exclamation text-2xl"></i>
+                </div>
+                <div>
+                    <h3 class="font-extrabold text-lg">Reset All Ballot Data?</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">This operation cannot be undone</p>
+                </div>
+            </div>
+            <p class="text-sm text-slate-600 dark:text-slate-300 mb-6">
+                Are you sure you want to reset all ballot options and custom parties on the server? This will clean up the vote log and restore system database variables to defaults.
+            </p>
+            <div class="flex items-center justify-end gap-3">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-semibold border border-slate-200 rounded-xl hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800 transition-all">
+                    Cancel
+                </button>
+                <button onclick="executeResetPoll()" class="px-4 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-xl transition-all">
+                    Yes, Reset
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-8 text-center text-xs text-slate-500 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-400 transition-colors mt-auto">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p>&copy; 2026 CivicVote Platform. Built for open, unbiased dialogue.</p>
+            <div class="flex items-center gap-4">
+                <button onclick="resetPollWithConfirmation()" class="text-red-500 hover:underline md:hidden">Reset Poll</button>
+                <a href="#" class="hover:underline">Privacy Charter</a>
+                <a href="#" class="hover:underline font-bold text-indigo-500">Secure Database Synced</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Preset Datasets Definition - Set to zero for clean real votes
+        const presets = {
+            spectrum: [
+                { id: 'progressive', name: 'Progressive Alliance', emoji: '🌱', color: '#10b981', votes: 0 },
+                { id: 'conservative', name: 'National Conservative Party', emoji: '🦅', color: '#3b82f6', votes: 0 },
+                { id: 'libertarian', name: 'Libertarian Society', emoji: '🗽', color: '#eab308', votes: 0 },
+                { id: 'green', name: 'Global Green Caucus', emoji: '🍀', color: '#22c55e', votes: 0 },
+                { id: 'moderate', name: 'Moderate Forward Union', emoji: '🤝', color: '#8b5cf6', votes: 0 }
+            ],
+            colors: [
+                { id: 'red_party', name: 'Red Alliance', emoji: '🔴', color: '#ef4444', votes: 0 },
+                { id: 'blue_party', name: 'Blue Syndicate', emoji: '🔵', color: '#3b82f6', votes: 0 },
+                { id: 'green_party', name: 'Green Coalition', emoji: '🟢', color: '#10b981', votes: 0 },
+                { id: 'yellow_party', name: 'Yellow Party', emoji: '🟡', color: '#eab308', votes: 0 },
+                { id: 'purple_party', name: 'Purple Democratic Initiative', emoji: '🟣', color: '#a855f7', votes: 0 }
+            ]
+        };
+
+        // Active Application State Variables
+        let activePresetId = 'spectrum';
+        let currentParties = [];
+        let userVoteLog = {}; 
+        let chartInstance = null;
+
+        // =========================================================================
+        // BACKEND API CONNECTION CONFIGURATION
+        // =========================================================================
+        // Dynamically detects local development or production URL from Render
+        const BACKEND_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+            ? 'http://localhost:5000'
+            : 'https://civicvote-backend.onrender.com'; // Make sure to replace this with your actual render URL when deployed!
+
+        // Update the visual status of connection to server
+        function updateDbStatus(isConnected, message = "") {
+            const badge = document.getElementById('dbStatusBadge');
+            if (!badge) return;
+            
+            if (isConnected) {
+                badge.innerText = "Live Cloud Synced";
+                badge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-800 dark:bg-green-950/40 dark:text-green-300";
+            } else {
+                badge.innerText = message || "Local Sandbox (Offline)";
+                badge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300";
+            }
+        }
+
+        // =========================================================================
+        // ACTIVE BACKEND API INTEGRATIONS
+        // =========================================================================
+        async function syncVoteWithBackend(partyId, actionType, count = 1) {
+            console.log(`[API Sync Hook] -> Action: ${actionType} | Party ID: ${partyId}`);
+            const target = currentParties.find(p => p.id === partyId);
+            if (!target) return;
+
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/v1/polls/vote`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        partyId: partyId, 
+                        action: actionType,
+                        name: target.name,
+                        emoji: target.emoji,
+                        color: target.color,
+                        preset: activePresetId,
+                        count: count
+                    })
+                });
+                
+                if (!response.ok) throw new Error("Could not register on server");
+                
+                const serverData = await response.json();
+                currentParties = rebuildLocalArrayOrder(serverData.parties);
+                renderVotingSection();
+                renderAnalytics();
+                updateDbStatus(true);
+            } catch (error) {
+                console.error("Backend transmission failed:", error);
+                updateDbStatus(false, "Connection Interrupted");
+                showToast('Sync Warning', 'Registered locally, but server database is offline right now.', 'fa-triangle-exclamation');
+            }
+        }
+
+        async function fetchLiveVotesFromBackend() {
+            console.log("[API Sync] -> Fetching live numbers from server...");
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/v1/polls/${activePresetId}`);
+                if (!response.ok) throw new Error("Server error fetching poll data");
+                const serverData = await response.json();
+                
+                if (serverData.parties && serverData.parties.length > 0) {
+                    currentParties = rebuildLocalArrayOrder(serverData.parties);
+                } else {
+                    // If DB table is empty, seed with presets
+                    currentParties = JSON.parse(JSON.stringify(presets[activePresetId]));
+                }
+                updateDbStatus(true);
+            } catch (error) {
+                console.error("Unable to load remote live votes:", error);
+                updateDbStatus(false, "Local Sandbox Mode");
+                // Local fallback gracefully
+                currentParties = JSON.parse(JSON.stringify(presets[activePresetId]));
+            }
+            renderVotingSection();
+            renderAnalytics();
+        }
+
+        // Helper to preserve order structure from default template arrays while bringing down DB counts
+        function rebuildLocalArrayOrder(serverRows) {
+            const defaults = presets[activePresetId];
+            let ordered = [];
+            
+            // Match up database rows to preset templates
+            defaults.forEach(d => {
+                const match = serverRows.find(r => r.id === d.id);
+                if (match) ordered.push({ ...d, votes: parseInt(match.votes) });
+                else ordered.push(d);
+            });
+
+            // Append any dynamically added custom groups
+            serverRows.forEach(r => {
+                if(!defaults.some(d => d.id === r.id)) {
+                    ordered.push({ 
+                        id: r.id, 
+                        name: r.name, 
+                        emoji: r.emoji, 
+                        color: r.color, 
+                        votes: parseInt(r.votes) 
+                    });
+                }
+            });
+            return ordered;
+        }
+
+        // On Load initialization
+        window.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            fetchLiveVotesFromBackend();
+        });
+
+        // Initialize Theme Mode (Dark/Light)
+        function initTheme() {
+            const themeToggleBtn = document.getElementById('themeToggleBtn');
+            const themeToggleIcon = document.getElementById('themeToggleIcon');
+            
+            // Check current configuration
+            if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                themeToggleIcon.className = 'fa-solid fa-sun';
+            } else {
+                document.documentElement.classList.remove('dark');
+                themeToggleIcon.className = 'fa-solid fa-moon';
+            }
+
+            themeToggleBtn.addEventListener('click', function() {
+                if (document.documentElement.classList.contains('dark')) {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('color-theme', 'light');
+                    themeToggleIcon.className = 'fa-solid fa-moon';
+                    showToast('Light Theme Enabled', 'Switched visual skin to day mode.', 'fa-sun');
+                } else {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('color-theme', 'dark');
+                    themeToggleIcon.className = 'fa-solid fa-sun';
+                    showToast('Dark Theme Enabled', 'Switched visual skin to night mode.', 'fa-moon');
+                }
+                updateChartsTheme();
+            });
+        }
+
+        // Switch Presets
+        function switchPreset(presetId) {
+            if (activePresetId === presetId) return;
+            activePresetId = presetId;
+            
+            // Update Tab Active styles
+            const btnSpectrum = document.getElementById('btn-preset-spectrum');
+            const btnColors = document.getElementById('btn-preset-colors');
+            
+            if (presetId === 'spectrum') {
+                btnSpectrum.className = "px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all shadow-sm bg-white text-indigo-600 dark:bg-slate-700 dark:text-white";
+                btnColors.className = "px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white";
+            } else {
+                btnColors.className = "px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all shadow-sm bg-white text-indigo-600 dark:bg-slate-700 dark:text-white";
+                btnSpectrum.className = "px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white";
+            }
+
+            // Reset user session vote tracker for the new preset
+            userVoteLog = {};
+            document.getElementById('ballotInfoText').innerText = "Select one option below";
+            document.getElementById('ballotInfoText').className = "text-xs bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 py-1 px-3 rounded-full font-medium";
+
+            fetchLiveVotesFromBackend();
+            showToast('Preset Switched', `Loaded the ${presetId === 'spectrum' ? 'Ideological Spectrum' : 'Color Slates'} ballot options.`, 'fa-sliders');
+        }
+
+        // Render ballot cards grid
+        function renderVotingSection() {
+            const container = document.getElementById('votingGrid');
+            container.innerHTML = '';
+
+            currentParties.forEach(party => {
+                const votedForThis = userVoteLog[party.id];
+                const alreadyVotedAny = Object.keys(userVoteLog).length > 0;
+                
+                const card = document.createElement('div');
+                card.id = `party-card-${party.id}`;
+                card.className = `group bg-white dark:bg-slate-900 border ${votedForThis ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-800'} rounded-2xl p-5 hover:shadow-premium hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between h-48 cursor-pointer`;
+                card.onclick = () => castSingleVote(party.id);
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between">
+                        <div class="flex items-center gap-3">
+                            <span class="text-3xl bg-slate-100 dark:bg-slate-800 p-2.5 rounded-xl aspect-square flex items-center justify-center">${party.emoji}</span>
+                            <div>
+                                <h3 class="font-extrabold text-slate-800 dark:text-slate-100 text-base leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">${party.name}</h3>
+                                <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 mt-1 block">Ideology Badge</span>
+                            </div>
+                        </div>
+                        <div class="w-5 h-5 rounded-full border-2 ${votedForThis ? 'border-indigo-600 bg-indigo-600 flex items-center justify-center' : 'border-slate-300 dark:border-slate-700'} transition-all">
+                            ${votedForThis ? '<i class="fa-solid fa-check text-[10px] text-white"></i>' : ''}
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-end justify-between pt-4 border-t border-slate-50 dark:border-slate-800/80">
+                        <div>
+                            <span class="text-xs text-slate-400 dark:text-slate-500 block">Current votes cast</span>
+                            <span class="text-lg font-black tracking-tight text-slate-700 dark:text-slate-300" id="vote-count-label-${party.id}">${party.votes}</span>
+                        </div>
+                        <button class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                            votedForThis 
+                            ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300' 
+                            : (alreadyVotedAny 
+                                ? 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-600 cursor-not-allowed' 
+                                : 'bg-slate-50 text-slate-700 hover:bg-indigo-600 hover:text-white dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-indigo-600 dark:hover:text-white')
+                        }">
+                            ${votedForThis ? '<i class="fa-solid fa-circle-check"></i> Voted' : 'Cast Ballot'}
+                        </button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // Cast a single voter click
+        function castSingleVote(partyId) {
+            // Check if user already voted in this preset
+            if (userVoteLog[partyId]) {
+                showToast('Vote Recalled', 'You pulled back your vote. Feel free to re-vote!', 'fa-circle-info');
+                const target = currentParties.find(p => p.id === partyId);
+                if (target) {
+                    target.votes = Math.max(0, target.votes - 1);
+                    // Sync subtraction trigger to custom database API
+                    syncVoteWithBackend(partyId, 'retract');
+                }
+                delete userVoteLog[partyId];
+                updateBallotStatusText(false);
+                renderVotingSection();
+                renderAnalytics();
+                return;
+            }
+
+            // Check if voted for anything else
+            if (Object.keys(userVoteLog).length > 0) {
+                showToast('Vote Changed', 'Your vote has been transferred successfully to the selected option!', 'fa-arrow-right-arrow-left');
+                // Decrement old
+                const previousVoteId = Object.keys(userVoteLog)[0];
+                const oldTarget = currentParties.find(p => p.id === previousVoteId);
+                if (oldTarget) {
+                    oldTarget.votes = Math.max(0, oldTarget.votes - 1);
+                    // Sync subtraction of old vote to backend
+                    syncVoteWithBackend(previousVoteId, 'retract');
+                }
+                delete userVoteLog[previousVoteId];
+            } else {
+                showToast('Thank You!', 'Your digital ballot was securely and anonymously tallied.', 'fa-circle-check');
+            }
+
+            // Register new vote
+            const target = currentParties.find(p => p.id === partyId);
+            if (target) {
+                target.votes += 1;
+                userVoteLog[partyId] = true;
+                // Sync addition of new vote to backend
+                syncVoteWithBackend(partyId, 'cast');
+            }
+
+            updateBallotStatusText(true);
+            renderVotingSection();
+            renderAnalytics();
+        }
+
+        // Update indicator text on the ballot header
+        function updateBallotStatusText(voted) {
+            const badge = document.getElementById('ballotInfoText');
+            if (voted) {
+                badge.innerText = "Ballot Completed ✓";
+                badge.className = "text-xs bg-green-500/10 text-green-700 dark:text-green-400 py-1 px-3 rounded-full font-bold";
+            } else {
+                badge.innerText = "Select one option below";
+                badge.className = "text-xs bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 py-1 px-3 rounded-full font-medium";
+            }
+        }
+
+        // Render & Dynamic Rebuild Analytics
+        function renderAnalytics() {
+            // Calculate Total Votes
+            const totalVotes = currentParties.reduce((sum, p) => sum + p.votes, 0);
+            document.getElementById('totalVotesBadge').innerText = totalVotes.toLocaleString();
+
+            // Find Leader
+            let leader = null;
+            if (totalVotes > 0) {
+                leader = currentParties.reduce((max, p) => (p.votes > max.votes ? p : max), currentParties[0]);
+            }
+            const leaderBadge = document.getElementById('leadingPartyBadge');
+            if (leader && leader.votes > 0) {
+                leaderBadge.innerHTML = `<span class="inline-block mr-1">${leader.emoji}</span> ${leader.name}`;
+            } else {
+                leaderBadge.innerText = 'Tied or None';
+            }
+
+            // Update Progress Bars Leaderboard
+            renderProgressBars(totalVotes);
+
+            // Update/Create Chart.js Doughnut Graph
+            buildChart(totalVotes);
+        }
+
+        // Render progress lines
+        function renderProgressBars(totalVotes) {
+            const statsContainer = document.getElementById('statsProgressBars');
+            statsContainer.innerHTML = '';
+
+            // Sort parties descending for ranking list
+            const sortedParties = [...currentParties].sort((a, b) => b.votes - a.votes);
+
+            sortedParties.forEach((party, index) => {
+                const percentage = totalVotes > 0 ? ((party.votes / totalVotes) * 100).toFixed(1) : 0;
+                
+                const rankIcon = index === 0 && party.votes > 0 ? '👑' : `#${index + 1}`;
+                const row = document.createElement('div');
+                row.className = "space-y-1.5 p-1";
+                row.innerHTML = `
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-bold flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                            <span class="w-5 text-center text-[10px] bg-slate-100 dark:bg-slate-800 p-0.5 rounded text-slate-500 font-extrabold">${rankIcon}</span>
+                            <span>${party.emoji} ${party.name}</span>
+                        </span>
+                        <span class="font-black text-slate-900 dark:text-white">${percentage}% <span class="font-normal text-slate-400 dark:text-slate-500">(${party.votes})</span></span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden relative border border-slate-200/40 dark:border-slate-800">
+                        <div class="progress-bar-transition h-full rounded-full" style="width: ${percentage}%; background-color: ${party.color}"></div>
+                    </div>
+                `;
+                statsContainer.appendChild(row);
+            });
+        }
+
+        // ChartJS Construction
+        function buildChart(totalVotes) {
+            const ctx = document.getElementById('resultsPieChart').getContext('2d');
+            
+            // Build visual fallback for 0 votes to prevent chart failure
+            const labels = totalVotes > 0 ? currentParties.map(p => `${p.emoji} ${p.name}`) : ['No votes recorded'];
+            const data = totalVotes > 0 ? currentParties.map(p => p.votes) : [1];
+            
+            const isDark = document.documentElement.classList.contains('dark');
+            const neutralGray = isDark ? '#334155' : '#e2e8f0';
+            const colors = totalVotes > 0 ? currentParties.map(p => p.color) : [neutralGray];
+            const labelColor = isDark ? '#f1f5f9' : '#0f172a';
+
+            if (chartInstance) {
+                // Update existing chart
+                chartInstance.data.labels = labels;
+                chartInstance.data.datasets[0].data = data;
+                chartInstance.data.datasets[0].backgroundColor = colors;
+                chartInstance.options.plugins.legend.labels.color = labelColor;
+                chartInstance.update();
+            } else {
+                // Create brand new chart instance
+                chartInstance = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Votes tally',
+                            data: data,
+                            backgroundColor: colors,
+                            borderWidth: isDark ? 2 : 1,
+                            borderColor: isDark ? '#0f172a' : '#ffffff',
+                            hoverOffset: totalVotes > 0 ? 4 : 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '70%',
+                        plugins: {
+                            legend: {
+                                display: false // We use our own custom detailed leaderboard bars instead
+                            },
+                            tooltip: {
+                                enabled: totalVotes > 0, // Disable tooltip if there are no votes
+                                callbacks: {
+                                    label: function(context) {
+                                        const value = context.raw || 0;
+                                        const percentage = totalVotes > 0 ? ((value / totalVotes) * 100).toFixed(1) : 0;
+                                        return ` ${value} votes (${percentage}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        function updateChartsTheme() {
+            if (chartInstance) {
+                const isDark = document.documentElement.classList.contains('dark');
+                chartInstance.data.datasets[0].borderColor = isDark ? '#1e293b' : '#ffffff';
+                chartInstance.data.datasets[0].borderWidth = isDark ? 2 : 1;
+                chartInstance.update();
+            }
+        }
+
+        // Custom Party Creator Toggle Form
+        function toggleCustomPartyForm() {
+            const form = document.getElementById('customPartyForm');
+            const chevron = document.getElementById('partyFormChevron');
+            form.classList.toggle('hidden');
+            if (form.classList.contains('hidden')) {
+                chevron.style.transform = "rotate(0deg)";
+            } else {
+                chevron.style.transform = "rotate(180deg)";
+            }
+        }
+
+        // Action Create Custom Party
+        async function createNewParty() {
+            const nameInput = document.getElementById('newPartyName');
+            const emojiInput = document.getElementById('newPartyEmoji');
+            const colorInput = document.getElementById('newPartyColor');
+
+            const name = nameInput.value.trim();
+            const emoji = emojiInput.value.trim() || '🗳️';
+            const color = colorInput.value;
+
+            if (!name) {
+                showToast('Input Required', 'Please provide a valid name for the new slate.', 'fa-triangle-exclamation');
+                return;
+            }
+
+            // Create id
+            const id = 'custom_' + Date.now();
+            const newParty = {
+                id: id,
+                name: name,
+                emoji: emoji,
+                color: color,
+                votes: 0 // Initialize at 0 votes
+            };
+
+            // Add locally first
+            currentParties.push(newParty);
+            renderVotingSection();
+            renderAnalytics();
+
+            // Clear inputs
+            nameInput.value = '';
+            emojiInput.value = '';
+
+            showToast('New Party Added', `"${name}" has been registered onto the live ballot.`, 'fa-circle-plus');
+
+            // Send to database so it persists across other users' machines
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/v1/polls/vote`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        partyId: id,
+                        action: 'cast',
+                        name: name,
+                        emoji: emoji,
+                        color: color,
+                        preset: activePresetId,
+                        count: 0 // Installs party configuration details into db without adding dummy votes
+                    })
+                });
+                
+                if (response.ok) {
+                    const serverData = await response.json();
+                    currentParties = rebuildLocalArrayOrder(serverData.parties);
+                    renderVotingSection();
+                    renderAnalytics();
+                    updateDbStatus(true);
+                }
+            } catch (error) {
+                console.error("Backend transmission failed for custom party creation:", error);
+                updateDbStatus(false, "Connection Interrupted");
+            }
+            
+            // Smooth scroll into view
+            const targetCard = document.getElementById(`party-card-${id}`);
+            if (targetCard) {
+                targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        // Mass Vote Simulation Function - Now safely unified into a single API query
+        async function simulateVotes(count) {
+            if (currentParties.length === 0) {
+                showToast('Error', 'No parties on the ballot to generate votes for.', 'fa-circle-exclamation');
+                return;
+            }
+
+            // Select random party locally to run network simulation payload
+            const randomIndex = Math.floor(Math.random() * currentParties.length);
+            const target = currentParties[randomIndex];
+            target.votes += count;
+
+            renderVotingSection();
+            renderAnalytics();
+            showToast('Simulation Cast', `Successfully simulated ${count} randomized votes.`, 'fa-wand-magic-sparkles');
+
+            // Send batch sum to the backend in one secure API request
+            await syncVoteWithBackend(target.id, 'simulate', count);
+        }
+
+        // Sleek Custom Toast Notifications
+        let toastTimeout = null;
+        function showToast(title, message, iconClass = 'fa-info') {
+            const toast = document.getElementById('toastNotification');
+            const toastTitle = document.getElementById('toastTitle');
+            const toastMessage = document.getElementById('toastMessage');
+            const iconContainer = document.getElementById('toastIconContainer');
+
+            // Set state
+            toastTitle.innerText = title;
+            toastMessage.innerText = message;
+            iconContainer.innerHTML = `<i class="fa-solid ${iconClass}"></i>`;
+
+            // Transition in
+            toast.classList.remove('translate-y-24', 'opacity-0', 'pointer-events-none');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            // Clear previous auto-dismiss timeouts
+            if (toastTimeout) clearTimeout(toastTimeout);
+            
+            toastTimeout = setTimeout(() => {
+                hideToast();
+            }, 4000);
+        }
+
+        function hideToast() {
+            const toast = document.getElementById('toastNotification');
+            toast.classList.add('translate-y-24', 'opacity-0', 'pointer-events-none');
+            toast.classList.remove('translate-y-0', 'opacity-100');
+        }
+
+        // Confirmation Modal Logic
+        function resetPollWithConfirmation() {
+            document.getElementById('confirmResetModal').classList.remove('hidden');
+            document.getElementById('confirmResetModal').classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmResetModal').classList.remove('flex');
+            document.getElementById('confirmResetModal').classList.add('hidden');
+        }
+
+        async function executeResetPoll() {
+            userVoteLog = {};
+            document.getElementById('ballotInfoText').innerText = "Select one option below";
+            document.getElementById('ballotInfoText').className = "text-xs bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 py-1 px-3 rounded-full font-medium";
+
+            closeConfirmModal();
+
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/v1/polls/reset`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ preset: activePresetId })
+                });
+
+                if (response.ok) {
+                    showToast('Poll Reset', 'All ballot numbers have been reverted to system defaults.', 'fa-rotate-right');
+                    fetchLiveVotesFromBackend();
+                    updateDbStatus(true);
+                } else {
+                    throw new Error("Failed server reset request");
+                }
+            } catch (error) {
+                console.error("Database reset failed:", error);
+                updateDbStatus(false, "Connection Interrupted");
+                // Local fallback reset
+                currentParties = JSON.parse(JSON.stringify(presets[activePresetId]));
+                renderVotingSection();
+                renderAnalytics();
+                showToast('Reset Offline', 'Reverted local visual interface only. Server is unreachable.', 'fa-circle-exclamation');
+            }
+        }
+    </script>
+</body>
+</html>
